@@ -1,0 +1,54 @@
+cvm-version: 0.7.5
+cpus: 2
+memory: 8192
+
+containers:
+  - name: "update-smoke"
+    image: "docker.io/library/node:24-slim@sha256:24dc26ef1e3c3690f27ebc4136c9c186c3133b25563ae4d7f0692e4d1fe5db0e"
+    env:
+      - HOST: "0.0.0.0"
+      - PORT: "8080"
+      - SMOKE_VERSION: "v1"
+    command:
+      - node
+      - -e
+      - "const http=require('node:http');const version=process.env.SMOKE_VERSION||'v1';http.createServer((req,res)=>{res.setHeader('content-type','application/json');res.end(JSON.stringify({ok:true,version,path:req.url})+'\\n');}).listen(8080,'0.0.0.0');"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+    restart: always
+
+shim:
+  upstream-port: 8080
+  paths:
+    - /health
+*** Add File: /tmp/strata-tinfoil-update-smoke/.github/workflows/tinfoil-build.yml
+name: Build and Attest
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8  # v6.0.1
+      - uses: tinfoilsh/measure-image-action@9733d724326dd6b476335ec513210861894d4cb2 # v0.8.2
+        with:
+          config-file: ${{ github.workspace }}/tinfoil-config.yml
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+*** Add File: /tmp/strata-tinfoil-update-smoke/README.md
+# Tinfoil Update Smoke
+
+Disposable config repository for testing Tinfoil container create/relaunch promotion without touching production Strata containers.
